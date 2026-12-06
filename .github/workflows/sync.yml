@@ -1,0 +1,43 @@
+name: Evening calendar sync
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # every 5 min (GitHub may delay runs a few minutes)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview only (no changes to iCloud)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: evening-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Sync
+        env:
+          SOURCE: ${{ vars.SOURCE || 'ics' }}
+          CUTOFF_TIME: ${{ vars.CUTOFF_TIME || '17:00' }}
+          INCLUDE_ALL_DAY: ${{ vars.INCLUDE_ALL_DAY || 'false' }}
+          SKIP_PRIVATE: ${{ vars.SKIP_PRIVATE || 'false' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+          OUTLOOK_ICS_URL: ${{ secrets.OUTLOOK_ICS_URL }}
+          GRAPH_TENANT_ID: ${{ secrets.GRAPH_TENANT_ID }}
+          GRAPH_CLIENT_ID: ${{ secrets.GRAPH_CLIENT_ID }}
+          GRAPH_CLIENT_SECRET: ${{ secrets.GRAPH_CLIENT_SECRET }}
+          GRAPH_USER: ${{ secrets.GRAPH_USER }}
+          ICLOUD_USERNAME: ${{ secrets.ICLOUD_USERNAME }}
+          ICLOUD_APP_PASSWORD: ${{ secrets.ICLOUD_APP_PASSWORD }}
+          ICLOUD_CALENDAR_NAME: ${{ secrets.ICLOUD_CALENDAR_NAME }}
+        run: python sync.py
