@@ -1,0 +1,16 @@
+name: Keep sync schedule alive
+# GitHub pauses scheduled workflows in public repos after 60 days with no
+# repo activity. This re-enables the sync workflow monthly.
+on:
+  schedule:
+    - cron: "17 15 1 * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/sync.yml/enable"
