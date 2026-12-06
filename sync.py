@@ -233,12 +233,44 @@ def open_icloud_calendar():
         username=env("ICLOUD_USERNAME", required=True),
         password=env("ICLOUD_APP_PASSWORD", required=True),
     )
-    name = env("ICLOUD_CALENDAR_NAME", required=True)
+    name = env("ICLOUD_CALENDAR_NAME", required=True).strip().lower()
+    pinned = env("ICLOUD_CALENDAR_ID").strip()  # optional: the ID segment of the calendar URL
     cals = client.principal().calendars()
+
+    def display(c) -> str:
+        try:
+            return (c.get_display_name() or "").strip()
+        except Exception:
+            return ""
+
+    def components(c) -> list:
+        try:
+            return list(c.get_supported_components())
+        except Exception:
+            return []
+
+    candidates = []
     for c in cals:
-        if (c.name or "").strip().lower() == name.strip().lower():
+        if pinned and pinned in str(c.url):
+            print(f"Using pinned calendar {c.url}")
             return c
-    sys.exit(f"iCloud calendar '{name}' not found. Available: {[c.name for c in cals]}")
+        if display(c).lower() == name:
+            comps = components(c)
+            print(f"  match '{display(c)}' supports {comps or 'unknown'}: {c.url}")
+            candidates.append((c, comps))
+
+    # Same-named Reminders lists (VTODO only) cannot hold events, so skip them.
+    event_cals = [c for c, comps in candidates if "VEVENT" in comps] or \
+                 [c for c, comps in candidates if not comps]
+    if event_cals:
+        if len(event_cals) > 1:
+            print("  More than one calendar has this name; using the first. "
+                  "Set ICLOUD_CALENDAR_ID to choose another.")
+        print(f"Using calendar {event_cals[0].url}")
+        return event_cals[0]
+    if candidates:
+        sys.exit(f"'{name}' matched only Reminders lists, not a calendar.")
+    sys.exit(f"iCloud calendar '{name}' not found. Available: {[display(c) for c in cals]}")
 
 
 # ------------------------------------------------------------------ main --
